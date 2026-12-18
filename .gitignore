@@ -53,3 +53,8 @@ rsconnect/
 src/*.o
 src/*.so
 src/*.dll
+
+# Mac and project-specific
+.DS_Store
+__MACOSX/
+data-raw/
