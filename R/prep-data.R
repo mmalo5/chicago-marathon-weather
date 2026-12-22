@@ -24,7 +24,7 @@ nrow(results_raw) # expect 931958
 count(results_raw, year) # 25 years, no 2020
 count(results_raw, gender)
 
-# ---- Transform -----------------------------------------------------------
+# Transform 
 # Known source problems (see NOTES.md): athlete_id partly in scientific
 # notation, pace column garbled, half split ~94% missing. Not used.
 results <- results_raw |>
@@ -37,7 +37,7 @@ results <- results_raw |>
   filter(!is.na(finish_sec), finish_sec > 0) |>
   group_by(year) |>
   mutate(
-    quartile = ntile(finish_sec, 4),                      # 1 = fastest
+    quartile = ntile(finish_sec, 4), # 1 = fastest
     top1pct  = finish_sec <= quantile(finish_sec, 0.01)
   ) |>
   ungroup()
@@ -46,6 +46,70 @@ results <- results_raw |>
 stopifnot(
   nrow(results) > 930000,
   n_distinct(results$year) == 25,
-  all(results$finish_sec > 7000)   # world record is ~2:00:35 = 7235 s
+  all(results$finish_sec > 7000) # world record is ~2:00:35 = 7235 s
 )
+
+# Weather
+# Race dates: second Sunday of October, except 2000 and 2006 (Oct 22).
+# Taken from the original STAT 385 weather file; 2026 added.
+race_dates <- as.Date(c(
+  "2000-10-22", "2001-10-07", "2002-10-13", "2003-10-12", "2004-10-10",
+  "2005-10-09", "2006-10-22", "2007-10-07", "2008-10-12", "2009-10-11",
+  "2010-10-10", "2011-10-09", "2012-10-07", "2013-10-13", "2014-10-12",
+  "2015-10-11", "2016-10-09", "2017-10-08", "2018-10-07", "2019-10-13",
+  "2021-10-10", "2022-10-09", "2023-10-08", "2024-10-13", "2025-10-12",
+  "2026-10-11"
+))
+
+weather_file <- "data-raw/weather-hourly.csv"
+
+get_weather <- function(date) {
+  url <- paste0(
+    "https://archive-api.open-meteo.com/v1/archive",
+    "?latitude=41.8757&longitude=-87.6243", # Grant Park start/finish
+    "&start_date=", date, "&end_date=", date,
+    "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,",
+    "dew_point_2m,precipitation,wind_speed_10m",
+    "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch",
+    "&timezone=America%2FChicago"
+  )
+  Sys.sleep(0.5) # be polite to the free API
+  json <- jsonlite::fromJSON(url)
+  as_tibble(json$hourly)
+}
+
+if (!file.exists(weather_file)) {
+  weather_hourly <- bind_rows(lapply(race_dates, get_weather))
+  write_csv(weather_hourly, weather_file)
+}
+weather_hourly <- read_csv(weather_file, show_col_types = FALSE, col_types = cols(time = col_character()))
+
+# Race window: 7am to 3pm, same as the original analysis
+weather_race <- weather_hourly |>
+  mutate(time = as.POSIXct(time, format = "%Y-%m-%dT%H:%M", tz = "America/Chicago"),
+         year = as.integer(format(time, "%Y")),
+         hour = as.integer(format(time, "%H"))) |>
+  filter(hour >= 7, hour <= 15) |>
+  group_by(year) |>
+  summarize(
+    temp_f       = mean(temperature_2m),
+    feels_like_f = mean(apparent_temperature),
+    humidity_pct = mean(relative_humidity_2m),
+    dew_point_f  = mean(dew_point_2m),
+    precip_in    = sum(precipitation),
+    wind_mph     = mean(wind_speed_10m)
+  )
+
+stopifnot(
+  nrow(weather_race) == 26,
+  abs(weather_race$temp_f[weather_race$year == 2025] - 57.9) < 1.5)
+
+peak_hours <- weather_hourly |>
+  mutate(time = as.POSIXct(time, format = "%Y-%m-%dT%H:%M", tz = "America/Chicago"),
+         date = as.Date(time, tz = "America/Chicago"),
+         hour = as.integer(format(time, "%H"))) |>
+  group_by(date) |>
+  slice_max(temperature_2m, n = 1, with_ties = FALSE)
+
+stopifnot(mean(peak_hours$hour >= 12 & peak_hours$hour <= 17) > 0.6) # ~76% in known-good data; a time zone shift drops this far lower
 
