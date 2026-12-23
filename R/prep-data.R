@@ -113,3 +113,35 @@ peak_hours <- weather_hourly |>
 
 stopifnot(mean(peak_hours$hour >= 12 & peak_hours$hour <= 17) > 0.6) # ~76% in known-good data; a time zone shift drops this far lower
 
+# 2026 race-level
+# Runner-level 2026 results aren't public as a file; these are race totals
+# entered by hand from Marathon Handbook (unofficial). Update each October.
+races_manual <- read_csv("data-manual/races-manual.csv", show_col_types = FALSE,
+                         col_types = cols(.default = col_character()))
+
+to_sec <- function(hms) {
+  parts <- strsplit(hms, ":")
+  sapply(parts, function(p) {
+    p <- as.numeric(p)
+    p[1] * 3600 + p[2] * 60 + p[3]
+  })
+}
+
+races_manual <- races_manual |>
+  mutate(
+    year             = as.integer(year),
+    finishers        = as.integer(finishers),
+    finishers_men    = as.integer(finishers_men),
+    finishers_women  = as.integer(finishers_women),
+    mean_sec         = to_sec(mean_time),
+    median_sec       = to_sec(median_time),
+    mean_men_sec     = to_sec(mean_men),
+    mean_women_sec   = to_sec(mean_women),
+    median_men_sec   = to_sec(median_men),
+    median_women_sec = to_sec(median_women)
+  )
+stopifnot(
+  nrow(races_manual) == 1,
+  races_manual$finishers == races_manual$finishers_men + races_manual$finishers_women + 213, # 149 non-binary + 64 not stated
+  races_manual$mean_sec > races_manual$median_sec # right skew, like 2000-2025
+)
