@@ -145,3 +145,57 @@ stopifnot(
   races_manual$finishers == races_manual$finishers_men + races_manual$finishers_women + 213, # 149 non-binary + 64 not stated
   races_manual$mean_sec > races_manual$median_sec # right skew, like 2000-2025
 )
+
+
+# Summaries
+# By year: 2000-2025 from runner-level results
+by_year_kaggle <- results |>
+  group_by(year) |>
+  summarize(
+    finishers        = n(),
+    mean_sec         = mean(finish_sec),
+    median_sec       = median(finish_sec),
+    mean_men_sec     = mean(finish_sec[gender == "Man"]),
+    mean_women_sec   = mean(finish_sec[gender == "Woman"]),
+    median_men_sec   = median(finish_sec[gender == "Man"]),
+    median_women_sec = median(finish_sec[gender == "Woman"])
+  ) |>
+  mutate(source = "Kaggle (Ramos, ODbL)")
+
+# Add 2026 from the manual file, then join weather
+by_year <- bind_rows(
+  by_year_kaggle,
+  races_manual |> select(names(by_year_kaggle)) # same columns, same order
+) |>
+  left_join(weather_race, by = "year")
+
+# By year and group (long format)
+groups <- list(
+  All     = results,
+  Men     = filter(results, gender == "Man"),
+  Women   = filter(results, gender == "Woman"),
+  Q1      = filter(results, quartile == 1),
+  Q2      = filter(results, quartile == 2),
+  Q3      = filter(results, quartile == 3),
+  Q4      = filter(results, quartile == 4),
+  `Top 1%` = filter(results, top1pct)
+)
+
+by_year_group <- bind_rows(lapply(names(groups), function(g) {
+  groups[[g]] |>
+    group_by(year) |>
+    summarize(n = n(), mean_sec = mean(finish_sec), median_sec = median(finish_sec)) |>
+    mutate(group = g)
+})) |>
+  left_join(weather_race, by = "year")
+
+stopifnot(
+  nrow(by_year) == 26,          # how many races?
+  nrow(by_year_group) == 200,    # races with runner data x groups
+  !anyNA(by_year$temp_f)
+)
+
+dir.create("data", showWarnings = FALSE)
+write_csv(by_year, "data/by-year.csv")
+write_csv(by_year_group, "data/by-year-group.csv")
+
