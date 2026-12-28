@@ -38,3 +38,46 @@ fit_no2007 <- lm(mean_sec ~ temp_f, data = filter(by_year, year != 2007))
 coef(fit_no2007)["temp_f"] * 10 / 60
 confint(fit_no2007, "temp_f") * 10 / 60
 
+# % slowdown per 10°F by runner group (2000-2025, n = 25 races per group)
+# Log time makes the slope a % change, so groups on different scales compare fairly
+pct_per_10f <- function(b) 100 * (exp(10 * b) - 1)
+
+group_effects <- bind_rows(lapply(unique(by_year_group$group), function(g) {
+  fit <- lm(log(mean_sec) ~ temp_f, data = filter(by_year_group, group == g))
+  ci <- confint(fit, "temp_f")
+  tibble(
+    group = g,
+    pct = pct_per_10f(coef(fit)["temp_f"]),
+    lo  = pct_per_10f(ci[1]),
+    hi  = pct_per_10f(ci[2])
+  )
+}))
+group_effects |> arrange(pct)
+
+# Do the quartiles really differ? Compare "same slope" vs "own slope" models
+quartiles <- filter(by_year_group, group %in% c("Q1", "Q2", "Q3", "Q4"))
+fit_same <- lm(log(mean_sec) ~ temp_f + group, data = quartiles) # one shared slope
+fit_diff <- lm(log(mean_sec) ~ temp_f * group, data = quartiles) # each quartile its own slope
+anova(fit_same, fit_diff)
+
+# Paired comparisons: same race days, so compare within each year
+# Slope > 0 means the second group slows down more per 10°F than the first
+pair_gap <- function(g1, g2) {
+  a <- by_year_group |> filter(group == g1) |> select(year, temp_f, sec_1 = mean_sec)
+  b <- by_year_group |> filter(group == g2) |> select(year, sec_2 = mean_sec)
+  d <- inner_join(a, b, by = "year") |> mutate(log_ratio = log(sec_2 / sec_1))
+  fit <- lm(log_ratio ~ temp_f, data = d)
+  ci <- confint(fit, "temp_f")
+  tibble(
+    comparison = paste(g2, "vs", g1),
+    extra_pct = pct_per_10f(coef(fit)["temp_f"]), # extra % slowdown per 10°F
+    lo = pct_per_10f(ci[1]),
+    hi = pct_per_10f(ci[2]),
+    p = summary(fit)$coefficients["temp_f", 4]
+  )
+}
+bind_rows(
+  pair_gap("Q1", "Q4"),
+  pair_gap("Top 1%", "Q4"),
+  pair_gap("Top 1%", "Q1")
+)
