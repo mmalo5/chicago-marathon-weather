@@ -81,3 +81,26 @@ bind_rows(
   pair_gap("Top 1%", "Q4"),
   pair_gap("Top 1%", "Q1")
 )
+
+# Save results for the app
+min_per_10f <- function(fit, label) {
+  ci <- confint(fit, "temp_f") * 10 / 60
+  tibble(model = label, group = "All", estimate = coef(fit)["temp_f"] * 10 / 60,
+         lo = ci[1], hi = ci[2], unit = "min per 10°F", n = nobs(fit))
+}
+
+model_results <- bind_rows(
+  min_per_10f(fit_temp, "All races"),
+  min_per_10f(fit_trend, "Controlling for year"),
+  min_per_10f(fit_no2007, "Without 2007"),
+  group_effects |>
+    transmute(model = "By group", group, estimate = pct, lo, hi,
+              unit = "% per 10°F", n = 25L)
+)
+
+stopifnot(
+  nrow(model_results) == 11, # 3 headline rows + 8 groups
+  all(model_results$lo < model_results$estimate & model_results$estimate < model_results$hi)
+)
+
+write_csv(model_results, "data/model-results.csv")
