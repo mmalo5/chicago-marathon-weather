@@ -69,7 +69,8 @@ get_weather <- function(date) {
     "?latitude=41.8757&longitude=-87.6243", # Grant Park start/finish
     "&start_date=", date, "&end_date=", date,
     "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,",
-    "dew_point_2m,precipitation,wind_speed_10m",
+    "dew_point_2m,precipitation,wind_speed_10m,",
+    "wind_gusts_10m,cloud_cover,shortwave_radiation,snowfall",
     "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch",
     "&timezone=America%2FChicago"
   )
@@ -97,7 +98,13 @@ weather_race <- weather_hourly |>
     humidity_pct = mean(relative_humidity_2m),
     dew_point_f  = mean(dew_point_2m),
     precip_in    = sum(precipitation),
-    wind_mph     = mean(wind_speed_10m)
+    wind_mph     = mean(wind_speed_10m),
+    gust_max_mph = max(wind_gusts_10m),
+    cloud_pct    = mean(cloud_cover),
+    sun_wm2      = mean(shortwave_radiation), # solar radiation, W/m²
+    snow_in      = sum(snowfall),
+    temp_start_f = temperature_2m[hour == 7], # 7am start
+    temp_max_f   = max(temperature_2m)
   )
 
 stopifnot(

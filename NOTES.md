@@ -55,4 +55,7 @@ temperature 7am–3pm.
 - Top 1% may slow less (paired vs Q1 p = 0.066): suggestive, not conclusive.
 - Caveat: 2007 censoring removes the slowest runners, so Q4's heat effect is
   likely understated.
-- Results saved to data/model-results.csv for the app.
+- No extra effect from wind, gusts, cloud, sun or rain; 
+  dew point inconclusive because of collinearity; temp effect steady at 6.5–6.8; 
+  7am–3pm average fits best; no snow
+- Results saved to data/model-results.csv and data/weather-extras.csv for the app.

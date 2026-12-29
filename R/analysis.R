@@ -82,6 +82,33 @@ bind_rows(
   pair_gap("Top 1%", "Q1")
 )
 
+# Other weather: does each factor add anything beyond temperature?
+# One at a time alongside temp_f (n = 26 is too small for many at once).
+# Effects are minutes per 1 SD change, so different units compare fairly.
+extras <- c("dew_point_f", "wind_mph", "gust_max_mph", "cloud_pct", "sun_wm2", "precip_in")
+
+extra_effects <- bind_rows(lapply(extras, function(x) {
+  fit <- lm(reformulate(c("temp_f", x), response = "mean_sec"), data = by_year)
+  ci <- confint(fit)[x, ]
+  s <- sd(by_year[[x]])
+  tibble(
+    variable = x,
+    min_per_sd = coef(fit)[x] * s / 60,
+    lo = ci[1] * s / 60,
+    hi = ci[2] * s / 60,
+    p = summary(fit)$coefficients[x, 4],
+    temp_min_per_10f = coef(fit)["temp_f"] * 10 / 60 # does the temp effect hold?
+  )
+}))
+extra_effects
+write_csv(extra_effects, "data/weather-extras.csv")
+
+# Which temperature measure fits best? (alternatives, not added together)
+sapply(c("temp_f", "temp_start_f", "temp_max_f", "feels_like_f"), function(x)
+  summary(lm(reformulate(x, response = "mean_sec"), data = by_year))$r.squared)
+
+sum(by_year$snow_in) # snow on any race day?
+
 # Save results for the app
 min_per_10f <- function(fit, label) {
   ci <- confint(fit, "temp_f") * 10 / 60
