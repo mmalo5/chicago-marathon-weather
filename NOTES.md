@@ -48,3 +48,11 @@ temperature 7am–3pm.
 - Most influential races (Cook's D, cutoff 4/n = 0.15): 2007 (0.24, hottest)
   and 2009 (0.19, cold but slow). They pull in opposite directions.
 - App will show results both with and without 2007.
+- Runner groups (log time, % slower per 10°F): All 2.5% (1.5 to 3.5),
+  Top 1% 1.3%, Q1 2.2%, Q2 2.8%, Q3 2.9%, Q4 2.2%, Men 2.8%, Women 2.1%.
+- Quartiles don't differ (interaction test p = 0.79; paired Q4 vs Q1 p = 0.99).
+  Same % for everyone means slower runners lose more minutes.
+- Top 1% may slow less (paired vs Q1 p = 0.066): suggestive, not conclusive.
+- Caveat: 2007 censoring removes the slowest runners, so Q4's heat effect is
+  likely understated.
+- Results saved to data/model-results.csv for the app.
