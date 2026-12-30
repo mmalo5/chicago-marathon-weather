@@ -1,6 +1,6 @@
 # validate.R
 # Checks the app's summary tables against common sense and outside sources.
-# Run after prep-data.R: source("R/validate.R")
+# Run after prep-data.R: source("scripts/validate.R")
 
 library(readr)
 library(dplyr)

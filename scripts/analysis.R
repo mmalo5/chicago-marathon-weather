@@ -1,6 +1,6 @@
 # analysis.R
 # How much slower runners finish per 10°F warmer race-day temperature.
-# Run after prep-data.R and validate.R: source("R/analysis.R")
+# Run after prep-data.R and validate.R: source("scripts/analysis.R")
 
 library(readr)
 library(dplyr)
