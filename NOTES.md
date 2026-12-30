@@ -5,7 +5,7 @@ Measured 2026-12-18, Chrome incognito.
 
 ### Load time
 - Cold start (app asleep): ~45 s
-- Warm (app already running): 2–3 s
+- Warm (app already running): 2-3 s
 
 ### Issues
 #### Speed
@@ -25,7 +25,7 @@ Measured 2026-12-18, Chrome incognito.
 - Inconsistent styling (purple title, plotly toolbar)
 
 ## Validation (Dec 27)
-Run `source("R/validate.R")` after `R/prep-data.R`. All checks pass.
+Run `source("scripts/validate.R")` after `scripts/prep-data.R`. All checks pass.
 
 - Finisher counts match the official results site within 1%:
   2025 Kaggle 54,316 vs official 54,383 (-0.12%), source: https://results.chicagomarathon.com/2025/?pid=start&pidp=start
@@ -39,7 +39,7 @@ Run `source("R/validate.R")` after `R/prep-data.R`. All checks pass.
 - 2020 has no race (COVID). 2021 had a smaller field (26,081).
 
 ## Analysis (Dec 27)
-`R/analysis.R`. One row per race (n = 26), mean finish time vs. average
+`scripts/analysis.R`. One row per race (n = 26), mean finish time vs. average
 temperature 7am–3pm.
 
 - Headline: +6.6 min per 10°F (95% CI 3.9 to 9.3), R² = 0.52

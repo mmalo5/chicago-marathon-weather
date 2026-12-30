@@ -1,6 +1,6 @@
 # prep-data.R
 # Builds the small summary tables the app reads.
-# Run from the project root: source("R/prep-data.R")
+# Run from the project root: source("scripts/prep-data.R")
 
 library(readr)
 library(dplyr)
