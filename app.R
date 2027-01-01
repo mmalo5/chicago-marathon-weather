@@ -25,6 +25,11 @@ fmt_ms <- function(min, sign = TRUE) {
   prefix <- ifelse(min < 0, "-", ifelse(sign, "+", ""))
   sprintf("%s%d:%02d", prefix, s %/% 60, s %% 60) # 6.6 -> "+6:36"
 }
+fmt_half <- function(min) {
+  half <- round(min*2) / 2
+  paste0(floor(half), ifelse(half %% 1 == 0.5, "½", ""))
+}
+
 to_time <- function(sec) as.POSIXct(sec, origin = "1970-01-01", tz = "UTC") # lets plotly show h:mm axes
 
 headline <- filter(model_results, model == "All races")
@@ -70,28 +75,78 @@ theme <- bs_theme(
   bg = "#F5F8FB", fg = "#1B2A3A",
   primary = "#003C68", secondary = "#41B6E6", danger = "#E4002B",
   heading_font = font_google("Barlow Condensed", local = FALSE), # local = FALSE: browser loads fonts, faster start
-  base_font = font_google("Source Sans 3", local = FALSE)
-)
+  base_font = font_google("Source Sans 3", local = FALSE),
+  "card-bg" = "#FFFFFF" # white cards on the light blue page
+) |>
+  bs_add_rules("
+    .tab-content { max-width: 1200px; margin: 0 auto; }
+    .bslib-value-box .value-box-value { font-size: 2.4rem; }
+
+    /* 1. Navbar title */
+    .navbar-brand { font-family: 'Barlow Condensed'; font-weight: 700; font-size: 1.4rem; letter-spacing: 0.5px; }
+
+    /* 2. Eyebrow */
+    .eyebrow { font-size: 0.85rem; font-weight: 700; letter-spacing: 2px; color: #41B6E6; margin-bottom: 0.5rem; }
+
+    /* 3. Phone menu on the right */
+    @media (max-width: 991.98px) {
+      .navbar-nav { align-items: flex-end; }
+    }
+
+    /* 4. Navy band */
+    .hero { background-color: #003C68; color: #FFFFFF; padding: 3rem 2.5rem 4.5rem; border-radius: 12px; margin-bottom: -2.5rem; }
+    .hero h2 { color: #FFFFFF; font-size: 2.8rem; font-weight: 700; }
+    .hero .text-muted { color: rgba(255, 255, 255, 0.75) !important; }
+    .hero + .bslib-grid { position: relative; padding: 0 1.5rem; }
+
+    /* 5. Flag touches */
+    .navbar { border-top: 4px solid #41B6E6; }
+    .hero + .bslib-grid .bslib-value-box .value-box-title { text-transform: uppercase; font-size: 0.8rem; font-weight: 600; letter-spacing: 1px; }
+    .hero + .bslib-grid .bslib-value-box .value-box-title::before { content: '\\2736  '; color: #E4002B; }
+  ")
 
 # UI
 ui <- page_navbar(
-  title = "Chicago Marathon Weather",
+  title = tags$span(
+    tags$img(src = "chicago-flag.svg", height = "22px", alt = "", style = "margin-right: 8px;"), "CHICAGO MARATHON WEATHER"),
+  id = "nav",
   theme = theme,
   fillable = FALSE,
+  footer = tags$footer(
+    class = "text-center text-muted small py-4",
+    "Built by Miles Maloney · ",
+    tags$a("GitHub", href = "https://github.com/mmalo5/chicago-marathon-weather"), " · ",
+    tags$a("LinkedIn", href = "https://www.linkedin.com/in/miles-maloney-586556284"),
+    " · Data: Kaggle (V. Ramos), Marathon Handbook, Open-Meteo"
+  ),
+  header = tags$script(HTML("
+    $(document).on('click', '.navbar-collapse .nav-link', function() {
+      var menu = document.querySelector('.navbar-collapse.show');
+      if (menu) bootstrap.Collapse.getOrCreateInstance(menu).hide();
+    });
+  ")),
+  nav_spacer(), # pushes the tabs to the right
   nav_panel(
     "Overview",
-    h2(sprintf("Each 10°F warmer is linked to average finish times about %s slower",
-               fmt_ms(headline$estimate, sign = FALSE))),
-    p("This project looks at how race-day weather affects finish times at the Chicago Marathon, from 2000 through 2026."),
-    p("The Chicago Marathon is one of the world's most popular races, with over 50,000 finishers each year. The course winds through many of the city's neighborhoods, and weather is one of the biggest things runners can't control. It affects them both physically and mentally."),
-    p("I combined about 930,000 finish times with hourly weather records to see how temperature, humidity, wind and rain relate to finish times across different groups of runners."),
+    div(
+      class = "hero",
+      p(class = "eyebrow", "26 RACES • 2000-2026 • 930,000+ FINISHERS"),
+      h2("How much does heat slow down Chicago Marathon runners?"),
+      p(paste0("About ", fmt_half(headline$estimate), " minutes for every 10°F warmer for a typical runner. I matched 26 races from Kaggle to hourly race-day weather to measure it.")),
+      p(class = "small text-muted", "I combined about 930,000 Chicago Marathon finish times from 2000-2026 with hourly weather on race day to determine how temperature, humidity, wind and rain relate to how fast people run."),  
+      p(class = "small text-muted", "Heat was the most important factor. In 2007, temperatures around 88°F made organizers stop the race early."), 
+      div(
+        class = "d-flex gap-2",
+        actionButton("go_explore", "Explore the data", class = "btn-danger"),
+        actionButton("go_findings", "See the findings", class = "btn-light")
+      )
+    ),
     layout_columns(
       fill = FALSE,
       value_box(
         title = "Per 10°F warmer",
-        value = fmt_ms(headline$estimate),
-        sprintf("min:sec · 95%% CI %s to %s", fmt_ms(headline$lo, FALSE), fmt_ms(headline$hi, FALSE)),
-        theme = "primary"
+        value = paste0("+", fmt_half(headline$estimate), " min"),
+        sprintf("Likely between %.0f and %.0f minutes", headline$lo, headline$hi)
       ),
       value_box(
         title = "Slower per 10°F",
@@ -110,7 +165,7 @@ ui <- page_navbar(
       )
     ),
     card(
-      card_header("Average finish time vs. race-day temperature"),
+      card_header("Warmer race days, slower finishes"),
       plotlyOutput("overview_plot")
     )
   ),
@@ -130,6 +185,7 @@ ui <- page_navbar(
       uiOutput("explore_summary"),
       layout_columns(
         fill = FALSE,
+        col_widths = breakpoints(sm = 12, lg = 4),
         value_box(title = "Races shown", value = textOutput("n_races")),
         value_box(title = "Average finish", value = textOutput("avg_finish")),
         value_box(title = "R²", value = textOutput("r_squared"))
@@ -204,6 +260,8 @@ ui <- page_navbar(
 
 # Server
 server <- function(input, output, session) {
+  observeEvent(input$go_explore, nav_select("nav", "Explore"))
+  observeEvent(input$go_findings, nav_select("nav", "Findings"))
   output$overview_plot <- renderPlotly({
     d <- by_year |>
       mutate(
@@ -221,6 +279,9 @@ server <- function(input, output, session) {
                   marker = list(size = 10)) |>
       add_lines(data = line, x = ~temp_f, y = ~finish_time,
                 line = list(color = "#003C68"), hoverinfo = "skip") |>
+      add_annotations(data = filter(d, year == 2007), x = ~temp_f, y = ~finish_time,
+                      text = "2007: stopped early for heat", showarrow = TRUE,
+                      ax = -70, ay = -30, font = list(color = "#E4002B")) |>
       layout(
         xaxis = list(title = "Average temperature, 7am-3pm (°F)"),
         yaxis = list(title = "Average finish time", tickformat = "%-H:%M"),
